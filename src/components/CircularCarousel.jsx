@@ -130,6 +130,7 @@ const TILES = 8;
 const OVERLAP = 2.5;
 const DRAG_THRESHOLD = 5;
 const SPRING = 118;
+const SCROLL_SPRING = 64;
 const SETTLE_SPEED = 9;
 const CAPTION_SPACE = 76;
 const SWAP_LENGTH = 700;
@@ -285,6 +286,7 @@ const CircularCarousel = ({
     angle: 0,
     velocity: 0,
     target: null,
+    scrollDriven: false,
     dir: 0,
     press: null,
     drag: false,
@@ -511,10 +513,11 @@ const CircularCarousel = ({
         state.velocity = state.drag ? state.velocity : 0;
       } else if (state.target !== null) {
         let remaining = dt;
-        const damping = 2 * Math.sqrt(SPRING);
+        const stiffness = state.scrollDriven ? SCROLL_SPRING : SPRING;
+        const damping = 2 * Math.sqrt(stiffness);
         while (remaining > 0) {
           const h = Math.min(remaining, 1 / 240);
-          const accel = SPRING * (state.target - state.angle) - damping * state.velocity;
+          const accel = stiffness * (state.target - state.angle) - damping * state.velocity;
           state.velocity += accel * h;
           state.angle += state.velocity * h;
           remaining -= h;
@@ -529,7 +532,7 @@ const CircularCarousel = ({
         const tau = 0.18 + s.momentum * 1.5;
         state.velocity += (cruise - state.velocity) * (1 - Math.exp(-dt / tau));
         state.angle += state.velocity * dt;
-        if (cruise === 0 && s.snap && Math.abs(state.velocity) < SETTLE_SPEED) {
+        if (cruise === 0 && s.snap && !state.scrollDriven && Math.abs(state.velocity) < SETTLE_SPEED) {
           state.target = nearest(state.angle);
         }
         busy = busy || cruise !== 0 || Math.abs(state.velocity) > 0.01 || state.target !== null;
@@ -538,6 +541,7 @@ const CircularCarousel = ({
       if (s.autoplay === 'step' && !paused && !state.intro && state.introDone) {
         if (!state.stepAt) state.stepAt = now + s.interval * 1000;
         if (now >= state.stepAt) {
+          state.scrollDriven = false;
           state.target = (state.target ?? nearest(state.angle)) + s.step * state.dir;
           state.stepAt = now + s.interval * 1000;
         }
@@ -666,9 +670,11 @@ const CircularCarousel = ({
       const s = settingsRef.current;
       if (!s.spinOnScroll || !delta || !visible || s.reduced || state.press || document.hidden) return;
 
-      const degreesPerPixel = 360 / Math.max(root.clientHeight + window.innerHeight, 1);
+      const degreesPerPixel = 240 / Math.max(root.clientHeight + window.innerHeight, 1);
       const direction = s.layout.inward ? 1 : -1;
-      state.target = (state.target ?? state.angle) + delta * degreesPerPixel * direction;
+      const base = state.scrollDriven ? (state.target ?? state.angle) : state.angle;
+      state.scrollDriven = true;
+      state.target = base + delta * degreesPerPixel * direction;
       wake();
     };
 
@@ -679,6 +685,7 @@ const CircularCarousel = ({
       if (!delta) return;
       event.preventDefault();
       const perPixel = 180 / (Math.PI * s.radius * state.fit);
+      state.scrollDriven = false;
       state.target = null;
       state.angle -= delta * perPixel * (s.layout.inward ? -1 : 1);
       state.velocity = -delta * perPixel * (s.layout.inward ? -1 : 1) * 30;
@@ -723,6 +730,7 @@ const CircularCarousel = ({
     const s = settingsRef.current;
     let target = -index * s.step;
     target += 360 * Math.round((state.angle - target) / 360);
+    state.scrollDriven = false;
     state.target = target;
     state.holdUntil = performance.now() + 2800;
     wakeRef.current();
@@ -732,6 +740,7 @@ const CircularCarousel = ({
     const state = stateRef.current;
     const s = settingsRef.current;
     const base = state.target ?? Math.round(state.angle / s.step) * s.step;
+    state.scrollDriven = false;
     state.target = base - delta * s.step * (s.layout.inward ? -1 : 1);
     state.holdUntil = performance.now() + 2800;
     wakeRef.current();
@@ -782,6 +791,7 @@ const CircularCarousel = ({
       press.moved = true;
       press.origin = delta;
       state.drag = true;
+      state.scrollDriven = false;
       state.target = null;
       state.velocity = 0;
       setDragging(true);
