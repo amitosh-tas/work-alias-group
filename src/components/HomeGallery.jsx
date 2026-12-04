@@ -32,6 +32,7 @@ export default function HomeGallery() {
           cardWidth={400}
           aspectRatio={0.75}
           speed={0}
+          spinOnScroll
           captions={false}
           gap={200}
           tilt={5}

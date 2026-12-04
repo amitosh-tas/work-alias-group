@@ -202,6 +202,7 @@ const CircularCarousel = ({
   perspective,
   autoplay = 'drift',
   speed = 14,
+  spinOnScroll = false,
   interval = 3,
   direction = 'left',
   draggable = true,
@@ -316,6 +317,7 @@ const CircularCarousel = ({
     intro: reduced ? 'none' : intro in INTRO_LENGTH ? intro : 'rise',
     autoplay: reduced ? 'off' : autoplay,
     speed,
+    spinOnScroll,
     interval: Math.max(0.5, interval),
     draggable,
     momentum: clamp(momentum, 0, 1),
@@ -655,6 +657,21 @@ const CircularCarousel = ({
     });
     io.observe(root);
 
+    let lastScrollY = window.scrollY;
+    const onScroll = () => {
+      const scrollY = window.scrollY;
+      const delta = scrollY - lastScrollY;
+      lastScrollY = scrollY;
+
+      const s = settingsRef.current;
+      if (!s.spinOnScroll || !delta || !visible || s.reduced || state.press || document.hidden) return;
+
+      const degreesPerPixel = 360 / Math.max(root.clientHeight + window.innerHeight, 1);
+      const direction = s.layout.inward ? 1 : -1;
+      state.target = (state.target ?? state.angle) + delta * degreesPerPixel * direction;
+      wake();
+    };
+
     const onWheel = event => {
       const s = settingsRef.current;
       if (!s.draggable) return;
@@ -674,6 +691,7 @@ const CircularCarousel = ({
       wake();
     };
     root.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
 
     measure();
@@ -686,6 +704,7 @@ const CircularCarousel = ({
       io.disconnect();
       clearTimeout(state.wheelTimer);
       root.removeEventListener('wheel', onWheel);
+      window.removeEventListener('scroll', onScroll);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, []);
@@ -897,7 +916,7 @@ const CircularCarousel = ({
             />
           )}
           {back && <div className="pointer-events-none absolute inset-0 bg-black opacity-[var(--cc-inner)]" />}
-          <div className="pointer-events-none absolute inset-0 bg-[var(--cc-fade)] opacity-[var(--cc-depth,0)]" />
+          <div className="circular-carousel__fade pointer-events-none absolute inset-0 bg-[var(--cc-fade)] opacity-[var(--cc-depth,0)]" />
         </div>
       </div>
     );

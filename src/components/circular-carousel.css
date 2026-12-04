@@ -130,3 +130,20 @@
     @apply font-sans;
     }
 }
+
+.home-gallery-carousel .circular-carousel__fade {
+  opacity: calc(0.32 + var(--cc-depth, 0) * 0.68);
+  transition: opacity 300ms ease;
+}
+
+@media (hover: hover) {
+  .home-gallery-carousel [data-cc-index]:hover .circular-carousel__fade {
+    opacity: calc(var(--cc-depth, 0) * 0.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-gallery-carousel .circular-carousel__fade {
+    transition: none;
+  }
+}
