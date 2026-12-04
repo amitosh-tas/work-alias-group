@@ -62,3 +62,11 @@ It is a single-page app, so the host must send every path to `index.html`.
   service to actually send.
 - When WebGL isn't available, or the 3D chunk fails to load, the hero falls back to the SVG mask.
 - Animations respect `prefers-reduced-motion`.
+
+## Performance notes
+
+- Fonts are self-hosted in `public/fonts` and preloaded (no Google Fonts request).
+- Every page except Home is a lazy chunk; links prefetch their page on hover/touch/focus (`src/routes.js`).
+- three.js (~520 kB) loads only after the page is idle; weak phones / data-saver keep the SVG mask. The 3D view lowers its own resolution if frames run long.
+- The home carousel loads when you scroll near it. Tickers, lasers and the cursor loop pause when idle or offscreen.
+- Biggest remaining win: the photos still load from `aliasgroup.lovable.app`. Download them, resize to ≤1600px, save as WebP/AVIF in `public/img/` and point `IMG` in `src/data.js` at them.

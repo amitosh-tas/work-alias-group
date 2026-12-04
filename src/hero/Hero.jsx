@@ -17,12 +17,21 @@ export default function Hero({ next }) {
     let p = 0, has3d = false, stop3d = null, cancelled = false;
     const stopFx = startHeroFx(h, fx.current, () => p);
 
-    // three.js is code-split so the rest of the site loads fast
-    import('./mask3d').then(({ startMask3D }) => {
+    // three.js (~530 kB) is code-split and only fetched once the page has painted and gone idle,
+    // so it never competes with the first render. Data-saver / weak phones keep the light SVG mask.
+    const nav = navigator, weak = nav.connection?.saveData || (innerWidth <= 900 && ((nav.hardwareConcurrency || 8) <= 4 || (nav.deviceMemory || 8) <= 4));
+    const boot = () => import('./mask3d').then(({ startMask3D }) => {
       if (cancelled) return;
       stop3d = startMask3D(h, cv3d.current, fx.current);
       has3d = !!stop3d;
     }).catch(() => { /* chunk failed to load (offline etc.) — the SVG mask stays */ });
+    let idleId, timerId;
+    const schedule = () => {
+      if (weak) return;
+      if ('requestIdleCallback' in window) idleId = requestIdleCallback(boot, { timeout: 2500 });
+      else timerId = setTimeout(boot, 1200);
+    };
+    if (document.readyState === 'complete') schedule(); else addEventListener('load', schedule, { once: true });
 
     const onScroll = () => {
       const r = h.getBoundingClientRect();
@@ -49,6 +58,7 @@ export default function Hero({ next }) {
     if (isFinePointer()) addEventListener('mousemove', tilt);
     return () => {
       cancelled = true; stopFx(); stop3d?.(); cancelAnimationFrame(raf);
+      removeEventListener('load', schedule); if (idleId) cancelIdleCallback(idleId); clearTimeout(timerId);
       removeEventListener('scroll', scrollHandler); removeEventListener('mousemove', tilt);
     };
   }, []);

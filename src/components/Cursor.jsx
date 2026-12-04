@@ -12,8 +12,13 @@ export default function Cursor() {
     if (!isFinePointer()) return;
     const el = cur.current, labEl = lab.current;
     let mx = innerWidth / 2, my = innerHeight / 2, cx = mx, cy = my, raf;
-    const move = e => { mx = e.clientX; my = e.clientY; };
-    const follow = () => { cx = lerp(cx, mx, 0.2); cy = lerp(cy, my, 0.2); el.style.transform = `translate(${cx}px,${cy}px)`; raf = requestAnimationFrame(follow); };
+    const move = e => { mx = e.clientX; my = e.clientY; if (!raf) raf = requestAnimationFrame(follow); };
+    const follow = () => {
+      cx = lerp(cx, mx, 0.2); cy = lerp(cy, my, 0.2);
+      el.style.transform = `translate3d(${cx}px,${cy}px,0)`;
+      // idle once the ring has settled — no per-frame work while the mouse is still
+      raf = Math.abs(mx - cx) + Math.abs(my - cy) > 0.1 ? requestAnimationFrame(follow) : 0;
+    };
     const over = e => {
       const lbl = e.target.closest?.('[data-cursor]');
       if (lbl) { labEl.textContent = lbl.dataset.cursor; el.classList.add('is-label'); el.classList.remove('is-hover'); return; }
@@ -30,9 +35,9 @@ export default function Cursor() {
       mag = b; const r = b.getBoundingClientRect();
       b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.2}px,${(e.clientY - r.top - r.height / 2) * 0.3}px)`;
     };
-    addEventListener('mousemove', move); document.addEventListener('mouseover', over); document.addEventListener('mousemove', magnet);
-    follow();
-    return () => { cancelAnimationFrame(raf); removeEventListener('mousemove', move); document.removeEventListener('mouseover', over); document.removeEventListener('mousemove', magnet); };
+    addEventListener('mousemove', move, { passive: true }); document.addEventListener('mouseover', over, { passive: true }); document.addEventListener('mousemove', magnet, { passive: true });
+    raf = requestAnimationFrame(follow);
+    return () => { cancelAnimationFrame(raf); raf = 0; removeEventListener('mousemove', move); document.removeEventListener('mouseover', over); document.removeEventListener('mousemove', magnet); };
   }, []);
 
   // reset the label state when the page changes under the cursor

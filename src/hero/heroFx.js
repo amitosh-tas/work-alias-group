@@ -16,14 +16,16 @@ export function startHeroFx(hero, cv, getProgress) {
     return { x: R(), y: R(), s: big ? 9 + R() * 9 : 3 + R() * 4, blur: big ? 1.5 + R() * 2.5 : 0,
       vx: (R() - .5) * .00012, vy: -(R() * .00018 + .00004), t: R() * 6, a: big ? .35 + R() * .3 : .5 + R() * .4 };
   });
-  const size = () => { dpr = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
-  size(); addEventListener('resize', size);
+  const size = () => { dpr = Math.min(1.25, devicePixelRatio || 1); /* soft beams don't need retina resolution */ W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  size();
+  let rt; const onResize = () => { clearTimeout(rt); rt = setTimeout(size, 120); }; /* debounce: resizing a canvas clears + reallocates it */
+  addEventListener('resize', onResize, { passive: true });
   const io = new IntersectionObserver(es => { heroOn = es[0].isIntersecting; }); io.observe(hero);
 
   // blurred squares are pre-rendered once (canvas blur every frame is expensive)
   const sprite = (sz, blur) => {
     const pad = Math.ceil(blur * 3), c = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1);
-    c.width = c.height = (sz + pad * 2 + 4) * d; const g = c.getContext('2d'); g.scale(d, d); g.filter = `blur(${blur}px)`;
+    c.width = c.height = Math.ceil((sz + pad * 2 + 4) * d); const g = c.getContext('2d'); g.scale(d, d); g.filter = `blur(${blur}px)`;
     g.fillStyle = 'rgba(255,80,110,.35)'; g.fillRect(pad + .5, pad + 2, sz, sz); g.fillStyle = 'rgba(80,120,255,.35)'; g.fillRect(pad + 3.5, pad + 2, sz, sz);
     g.fillStyle = 'rgb(190,200,235)'; g.fillRect(pad + 2, pad + 2, sz, sz);
     return { c, off: pad + 2, w: c.width / d };
@@ -42,8 +44,10 @@ export function startHeroFx(hero, cv, getProgress) {
     stars.forEach(s => {
       s.y -= s.v * (1 + heroP * 8); if (s.y < 0) s.y = 1;
       const a = (.25 + .35 * Math.sin(t * .02 + s.t)) * fadeAll, x = s.x * W, y = s.y * H;
-      ctx.fillStyle = `rgba(255,70,90,${a * .5})`; ctx.fillRect(x - .8, y, s.s, s.s);
-      ctx.fillStyle = `rgba(90,110,255,${a * .5})`; ctx.fillRect(x + .8, y, s.s, s.s);
+      if (s.s > 1.4) { // colour fringe only on the larger stars (tiny ones can't show it) — 40% fewer draw calls
+        ctx.fillStyle = `rgba(255,70,90,${a * .5})`; ctx.fillRect(x - .8, y, s.s, s.s);
+        ctx.fillStyle = `rgba(90,110,255,${a * .5})`; ctx.fillRect(x + .8, y, s.s, s.s);
+      }
       ctx.fillStyle = `rgba(225,220,240,${a})`; ctx.fillRect(x, y, s.s, s.s);
     });
     const len = Math.hypot(W, H);
@@ -72,5 +76,5 @@ export function startHeroFx(hero, cv, getProgress) {
     ctx.globalCompositeOperation = 'source-over';
   };
   render();
-  return () => { cancelAnimationFrame(raf); io.disconnect(); removeEventListener('resize', size); };
+  return () => { cancelAnimationFrame(raf); io.disconnect(); removeEventListener('resize', onResize); clearTimeout(rt); };
 }

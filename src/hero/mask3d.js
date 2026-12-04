@@ -12,12 +12,13 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 export function startMask3D(hero, canvas, fxSrc) {
   if (!hero || !canvas) return null;
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' }); }
   catch (e) { return null; } // no WebGL: SVG fallback stays
   document.documentElement.classList.add('has-3d');
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
+  let quality = Math.min(devicePixelRatio || 1, 1.5);   // adapts down automatically if frames run long (see frame())
+  renderer.setPixelRatio(quality);
   renderer.toneMapping = THREE.NoToneMapping;
 
   const BG = new THREE.Color('#1d1626');
@@ -187,12 +188,14 @@ export function startMask3D(hero, canvas, fxSrc) {
     renderer.setSize(W, H, false); composer.setSize(W, H); bloom.setSize(W, H);
     camera.aspect = W / H; camera.updateProjectionMatrix();
   };
-  resize(); addEventListener('resize', resize);
+  resize();
+  let rt; const onResize = () => { clearTimeout(rt); rt = setTimeout(resize, 120); };
+  addEventListener('resize', onResize, { passive: true });
   let raf = 0;
 
   let mx = 0, my = 0, tx = 0, ty = 0;
   const onMove = e => { tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5; };
-  addEventListener('mousemove', onMove);
+  addEventListener('mousemove', onMove, { passive: true });
 
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const smooth = t => t * t * (3 - 2 * t);
@@ -201,6 +204,18 @@ export function startMask3D(hero, canvas, fxSrc) {
   const look0 = new THREE.Vector3(0, 0.15, 0), look1 = new THREE.Vector3(0, EYE_Y, 0.2);
   let p = 0, pS = 0, visible = true; const t0 = performance.now();
   const io = new IntersectionObserver(es => { visible = es[0].isIntersecting; }); io.observe(hero);
+
+  const camLook = new THREE.Vector3(), startFit = new THREE.Vector3();
+  // adaptive quality: if the average frame is slow, step the render resolution down (1.5 -> 1.25 -> 1 -> .8)
+  let lastNow = 0, acc = 0, nFr = 0, skip = 0;
+  const adapt = now => {
+    if (lastNow) { const dt = now - lastNow; if (dt < 100) { acc += dt; nFr++; } }
+    lastNow = now;
+    if (nFr >= 40) {
+      const avg = acc / nFr; acc = 0; nFr = 0;
+      if (avg > 21 && quality > 0.8) { quality = Math.max(0.8, quality > 1.25 ? 1.25 : quality > 1 ? 1 : 0.8); renderer.setPixelRatio(quality); resize(); }
+    }
+  };
 
   const frame = now => {
     raf = requestAnimationFrame(frame);
@@ -215,8 +230,10 @@ export function startMask3D(hero, canvas, fxSrc) {
     mx += (tx - mx) * 0.04; my += (ty - my) * 0.04;
     const fit = Math.max(1, 0.75 / (W / H));
     const z = smooth(clamp((pS - 0.02) / 0.7)), zz = z * z;
-    camera.position.lerpVectors(start.clone().setZ(start.z * fit), end, zz);
-    camera.lookAt(look0.clone().lerp(look1, zz));
+    startFit.copy(start).setZ(start.z * fit);
+    camera.position.lerpVectors(startFit, end, zz);
+    camLook.copy(look0).lerp(look1, zz);
+    camera.lookAt(camLook);
     const idle = reduce ? 0 : 1;
     mask.rotation.y = (Math.sin(t * 0.3) * 0.06 * idle + mx * 0.38) * (1 - zz);
     mask.rotation.x = (-0.1 + Math.sin(t * 0.23) * 0.03 * idle + my * 0.22) * (1 - zz);
@@ -235,14 +252,15 @@ export function startMask3D(hero, canvas, fxSrc) {
     SHARED.uT.value = reduce ? 2 : t;
     SHARED.uOrb.value.copy(orb.getWorldPosition(wp));
     SHARED.uSpark.value.copy(sparks[0].g.getWorldPosition(wp));
-    drawBg();
+    if ((skip ^= 1) === 1 || !bgTex) drawBg();   // laser backdrop moves slowly: refresh its texture every other frame
     composer.render();
+    adapt(now);
   };
   raf = requestAnimationFrame(frame);
 
   return () => {
     cancelAnimationFrame(raf); io.disconnect();
-    removeEventListener('resize', resize); removeEventListener('mousemove', onMove);
+    removeEventListener('resize', onResize); clearTimeout(rt); removeEventListener('mousemove', onMove);
     if (fxSrc) fxSrc.style.opacity = '';
     scene.traverse(o => { o.geometry?.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m?.dispose?.()); });
     bgTex?.dispose(); glowTex.dispose(); composer.dispose?.(); renderer.dispose();

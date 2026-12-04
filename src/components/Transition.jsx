@@ -1,6 +1,7 @@
 import { createContext, forwardRef, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { prefersReduced } from '../lib/util';
+import { prefetch } from '../routes';
 
 /* Lime "wipe" page transition: cover the screen, swap the route, uncover. */
 const Ctx = createContext({ go: () => {} });
@@ -36,7 +37,11 @@ export const A = forwardRef(function A({ to, onClick, noWipe, ...rest }, ref) {
   const { go } = useContext(Ctx);
   const { pathname } = useLocation();
   return (
-    <Link ref={ref} to={to} {...rest} onClick={e => {
+    <Link ref={ref} to={to} {...rest}
+      onMouseEnter={e => { prefetch(to); rest.onMouseEnter?.(e); }}
+      onFocus={e => { prefetch(to); rest.onFocus?.(e); }}
+      onTouchStart={e => { prefetch(to); rest.onTouchStart?.(e); }}
+      onClick={e => {
       onClick?.(e);
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || noWipe || to === pathname) return;
       e.preventDefault(); go(to);

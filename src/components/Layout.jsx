@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, Suspense } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { TransitionProvider } from './Transition';
 import Loader from './Loader';
@@ -16,7 +16,7 @@ export default function Layout() {
       <Cursor />
       <Header />
       {/* keyed by path so every page mounts fresh (animations, scroll effects) */}
-      <main id="main"><Fragment key={pathname}><Outlet /></Fragment></main>
+      <main id="main"><Fragment key={pathname}><Suspense fallback={null}><Outlet /></Suspense></Fragment></main>
       <Footer />
     </TransitionProvider>
   );

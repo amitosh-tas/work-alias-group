@@ -15,14 +15,17 @@ export default function Header() {
 
   // solid background after a little scroll; hide on scroll down, show on scroll up
   useEffect(() => {
-    const onScroll = () => {
+    let raf = 0;
+    const run = () => {
+      raf = 0;
       const y = window.scrollY;
       setSolid(y > 40);
       if (!document.body.classList.contains('menu-open')) setHidden(y > lastY.current && y > 120);
       lastY.current = y;
     };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(run); };
     addEventListener('scroll', onScroll, { passive: true });
-    return () => removeEventListener('scroll', onScroll);
+    return () => { cancelAnimationFrame(raf); removeEventListener('scroll', onScroll); };
   }, []);
   useEffect(() => { document.body.classList.toggle('menu-open', menu); }, [menu]);
   useEffect(() => setMenu(false), [pathname]);

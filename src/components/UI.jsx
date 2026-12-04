@@ -6,7 +6,7 @@ import { clamp, lerp, pad2, prefersReduced } from '../lib/util';
 
 /** Purple duotone photo; turns full colour on hover of a `.hov` parent (CSS). */
 export const Duo = ({ img, alt = '', className, eager }) => (
-  <div className={cx('duo', className)}><img src={IMG[img] || img} alt={alt} loading={eager ? 'eager' : 'lazy'} /></div>
+  <div className={cx('duo', className)}><img src={IMG[img] || img} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" /></div>
 );
 
 const left = iso => {
@@ -61,8 +61,8 @@ export function Ticker({ items, base = 1, className = 'ticker', as = 'div', rend
   const track = useRef(null);
   useEffect(() => {
     if (prefersReduced()) return;
-    const tr = track.current;
-    let x = 0, w = 0, prev = scrollY, dir = 1, vel = 0, raf;
+    const tr = track.current, host = tr.parentElement;
+    let x = 0, w = 0, prev = scrollY, dir = 1, vel = 0, raf = 0, on = false;
     const loop = () => {
       const d = scrollY - prev; prev = scrollY;
       if (d) dir = d > 0 ? 1 : -1;
@@ -73,9 +73,15 @@ export function Ticker({ items, base = 1, className = 'ticker', as = 'div', rend
       tr.style.transform = `translate3d(${x}px,0,0)`;
       raf = requestAnimationFrame(loop);
     };
+    // only animate while it is on screen
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && !on) { on = true; prev = scrollY; raf = requestAnimationFrame(loop); }
+      else if (!e.isIntersecting && on) { on = false; cancelAnimationFrame(raf); }
+    });
+    io.observe(host);
     const onResize = () => { w = 0; };
-    addEventListener('resize', onResize); loop();
-    return () => { cancelAnimationFrame(raf); removeEventListener('resize', onResize); };
+    addEventListener('resize', onResize);
+    return () => { io.disconnect(); cancelAnimationFrame(raf); removeEventListener('resize', onResize); };
   }, [base]);
   // content is repeated 4x so the loop never shows a gap
   const all = [...items, ...items, ...items, ...items];

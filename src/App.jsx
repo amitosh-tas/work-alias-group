@@ -1,13 +1,11 @@
 import { Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import Home from './pages/Home';
-import Events from './pages/Events';
-import EventDetail from './pages/EventDetail';
-import PastEvents from './pages/PastEvents';
-import PastDetail from './pages/PastDetail';
-import About from './pages/About';
-import Partners from './pages/Partners';
-import NotFound from './pages/NotFound';
+import { pages } from './routes';
+
+const Events = pages.events, EventDetail = pages['events/:slug'];
+const PastEvents = pages['past-events'], PastDetail = pages['past-events/:slug'];
+const About = pages.about, Partners = pages.partners, NotFound = pages['*'];
 
 export default function App() {
   return (
