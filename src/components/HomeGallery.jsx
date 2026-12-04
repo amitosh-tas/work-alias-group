@@ -24,12 +24,12 @@ export default function HomeGallery() {
         </div>
         <Reveal as={A} className="btn btn--ghost" to="/past-events">View gallery</Reveal>
       </div>
-      <div className="home-gallery-carousel" style={{ width: '100%', height: '760px', position: 'relative' }}>
+      <div className="home-gallery-carousel" style={{ width: '100%', height: '960px', position: 'relative' }}>
         <CircularCarousel
           items={items}
           preset="cylinder"
           intro="spin"
-          cardWidth={400}
+          cardWidth={550}
           aspectRatio={0.75}
           speed={0}
           spinOnScroll
